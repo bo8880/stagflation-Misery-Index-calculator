@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stagflation & Misery Index Calculator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Georgia, 'Times New Roman', serif; background: #fafaf8; color: #1a1a1a; padding: 2rem 1rem; }
+  .calculator { max-width: 780px; margin: 0 auto; }
+  h2 { font-size: 1.4rem; font-weight: 600; margin-bottom: 0.3rem; }
+  .subtitle { font-size: 0.88rem; color: #666; margin-bottom: 1.8rem; }
+  .section-label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #888; margin-bottom: 1rem; border-bottom: 1px solid #e8e5df; padding-bottom: 6px; margin-top: 1.4rem; }
+  .section-label:first-of-type { margin-top: 0; }
+  .row { display: flex; align-items: center; gap: 12px; margin-bottom: 0.9rem; }
+  .row label { font-size: 0.85rem; color: #555; min-width: 200px; }
+  .row input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 4px; background: #ddd; border-radius: 2px; outline: none; }
+  .row input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #2a5caa; cursor: pointer; }
+  .row input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #2a5caa; cursor: pointer; border: none; }
+  .val { font-size: 0.88rem; font-weight: 600; min-width: 60px; text-align: right; color: #1a1a1a; }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 1.5rem 0; }
+  .mc { background: #fff; border: 1px solid #e8e5df; border-radius: 8px; padding: 1rem 1.1rem; }
+  .ml { font-size: 0.7rem; color: #888; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .mv { font-size: 1.5rem; font-weight: 600; color: #1a1a1a; }
+  .ms { font-size: 0.7rem; color: #aaa; margin-top: 3px; }
+  .badge { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 3px 10px; border-radius: 5px; margin-top: 6px; }
+  .badge-green { background: #e1f5ee; color: #0f6e56; }
+  .badge-yellow { background: #faeeda; color: #7a5c00; }
+  .badge-red { background: #fcebeb; color: #a32d2d; }
+  .chart-wrap { position: relative; width: 100%; height: 220px; margin-top: 0.5rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 8px; font-size: 0.78rem; color: #666; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 1rem; }
+  .compare-card { background: #fff; border: 1px solid #e8e5df; border-radius: 8px; padding: 12px 14px; }
+  .compare-title { font-size: 0.7rem; font-weight: 600; color: #888; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .compare-row { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 4px; }
+  .compare-row .clabel { color: #777; }
+  .compare-row .cvalue { font-weight: 600; color: #1a1a1a; }
+  .note { font-size: 0.75rem; color: #999; margin-top: 0.8rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="calculator">
+  <h2>Stagflation & Misery Index Calculator</h2>
+  <p class="subtitle">Adjust the sliders to model economic conditions and see where the U.S. stands on the stagflation spectrum — from healthy growth to full stagflation.</p>
+ 
+  <div class="section-label">Economic Conditions</div>
+  <div class="row"><label>Inflation rate (%)</label><input type="range" id="inflation" min="0" max="12" value="2.4" step="0.1"><span class="val" id="inflation-out">2.4%</span></div>
+  <div class="row"><label>Unemployment rate (%)</label><input type="range" id="unemp" min="0" max="15" value="4.3" step="0.1"><span class="val" id="unemp-out">4.3%</span></div>
+  <div class="row"><label>GDP growth rate (%)</label><input type="range" id="gdp" min="-5" max="6" value="1.8" step="0.1"><span class="val" id="gdp-out">1.8%</span></div>
+ 
+  <div class="metrics">
+    <div class="mc">
+      <div class="ml">Misery Index</div>
+      <div class="mv" id="m-misery">—</div>
+      <div class="ms">inflation + unemployment</div>
+      <div id="m-badge"></div>
+    </div>
+    <div class="mc">
+      <div class="ml">Economic Condition</div>
+      <div class="mv" id="m-condition" style="font-size:1rem; line-height:1.4; padding-top:4px;">—</div>
+      <div class="ms" id="m-desc"></div>
+    </div>
+    <div class="mc">
+      <div class="ml">Fed Policy Signal</div>
+      <div class="mv" id="m-fed" style="font-size:0.95rem; line-height:1.4; padding-top:4px;">—</div>
+      <div class="ms" id="m-fed-sub"></div>
+    </div>
+  </div>
+ 
+  <div class="section-label">Misery Index — Historical Comparison</div>
+  <div class="legend">
+    <span><span class="dot" style="background:#2a5caa;"></span>Your scenario</span>
+    <span><span class="dot" style="background:#888780;"></span>Historical benchmarks</span>
+  </div>
+  <div class="chart-wrap"><canvas id="miseryChart"></canvas></div>
+ 
+  <div class="section-label">Historical Episodes vs. Today</div>
+  <div class="compare-grid">
+    <div class="compare-card">
+      <div class="compare-title">1970s Oil Shock</div>
+      <div class="compare-row"><span class="clabel">Inflation peak</span><span class="cvalue">13.5%</span></div>
+      <div class="compare-row"><span class="clabel">Unemployment</span><span class="cvalue">9.0%</span></div>
+      <div class="compare-row"><span class="clabel">Misery Index</span><span class="cvalue">~22</span></div>
+      <div class="compare-row"><span class="clabel">GDP growth</span><span class="cvalue">-0.5%</span></div>
+    </div>
+    <div class="compare-card">
+      <div class="compare-title">2022 Post-COVID</div>
+      <div class="compare-row"><span class="clabel">Inflation peak</span><span class="cvalue">9.1%</span></div>
+      <div class="compare-row"><span class="clabel">Unemployment</span><span class="cvalue">3.6%</span></div>
+      <div class="compare-row"><span class="clabel">Misery Index</span><span class="cvalue">~12.7</span></div>
+      <div class="compare-row"><span class="clabel">GDP growth</span><span class="cvalue">2.1%</span></div>
+    </div>
+    <div class="compare-card">
+      <div class="compare-title">2026 — Your Inputs</div>
+      <div class="compare-row"><span class="clabel">Inflation</span><span class="cvalue" id="c-inf">2.4%</span></div>
+      <div class="compare-row"><span class="clabel">Unemployment</span><span class="cvalue" id="c-unemp">4.3%</span></div>
+      <div class="compare-row"><span class="clabel">Misery Index</span><span class="cvalue" id="c-misery">6.7</span></div>
+      <div class="compare-row"><span class="clabel">GDP growth</span><span class="cvalue" id="c-gdp">1.8%</span></div>
+    </div>
+  </div>
+ 
+  <p class="note">
+    The Misery Index = inflation rate + unemployment rate, invented by economist Arthur Okun in the 1970s. Current U.S. readings (Feb 2026): CPI 2.4%, unemployment 4.3%, Misery Index ~6.7. The Federal Reserve held rates at 3.50%–3.75% at its March 18, 2026 meeting. Try the Iran war scenario: set inflation to 3.5% and unemployment to 4.8% to see the "stagflation lite" projection. This calculator is for educational purposes only and does not constitute financial advice.
+  </p>
+</div>
+ 
+<script>
+let miseryChart;
+ 
+function classify(misery, gdp, inflation) {
+  if (gdp < 0 && inflation > 4)   return { condition: 'Stagflation',      desc: 'High inflation + negative growth',         fed: 'No clean options',  fedSub: 'Rate cuts worsen inflation; hikes worsen recession', badge: 'red' };
+  if (gdp < 2 && inflation > 3)   return { condition: 'Stagflation lite', desc: 'Below-trend growth + sticky inflation',     fed: 'On hold',           fedSub: 'Waiting for clarity — cutting risks inflation, hiking risks recession', badge: 'yellow' };
+  if (gdp < 0 && inflation <= 3)  return { condition: 'Recession',         desc: 'Contraction + moderate prices',            fed: 'Cut rates',         fedSub: 'Standard response: lower rates to stimulate growth', badge: 'yellow' };
+  if (gdp > 2 && inflation < 3)   return { condition: 'Healthy growth',    desc: 'On-trend GDP + near-target inflation',     fed: 'Neutral',           fedSub: 'No urgent action — monitoring for shifts', badge: 'green' };
+  if (inflation > 5)               return { condition: 'Overheating',       desc: 'Strong growth but high inflation',         fed: 'Raise rates',       fedSub: 'Tightening needed to cool inflationary pressure', badge: 'yellow' };
+  return                                  { condition: 'Soft landing',      desc: 'Slowing but stable, inflation easing',     fed: 'Monitor',           fedSub: 'Gradual, data-dependent approach', badge: 'green' };
+}
+ 
+function compute() {
+  const inflation = +document.getElementById('inflation').value;
+  const unemp     = +document.getElementById('unemp').value;
+  const gdp       = +document.getElementById('gdp').value;
+  const misery    = +(inflation + unemp).toFixed(1);
+ 
+  document.getElementById('m-misery').textContent = misery.toFixed(1);
+  const cls = classify(misery, gdp, inflation);
+  document.getElementById('m-condition').textContent = cls.condition;
+  document.getElementById('m-desc').textContent      = cls.desc;
+  document.getElementById('m-fed').textContent       = cls.fed;
+  document.getElementById('m-fed-sub').textContent   = cls.fedSub;
+  document.getElementById('m-badge').innerHTML = `<span class="badge badge-${cls.badge}">${cls.badge === 'green' ? 'Low risk' : cls.badge === 'yellow' ? 'Moderate risk' : 'High risk'}</span>`;
+ 
+  document.getElementById('c-inf').textContent   = inflation.toFixed(1) + '%';
+  document.getElementById('c-unemp').textContent = unemp.toFixed(1) + '%';
+  document.getElementById('c-misery').textContent = misery.toFixed(1);
+  document.getElementById('c-gdp').textContent   = gdp.toFixed(1) + '%';
+ 
+  const benchmarks = [
+    { label: '1970s Peak',      value: 22   },
+    { label: '1980 Peak',       value: 19.3 },
+    { label: '2022 Peak',       value: 12.7 },
+    { label: '2019 Pre-COVID',  value: 6.0  },
+    { label: 'Your scenario',   value: misery },
+  ];
+  const colors = benchmarks.map((b, i) => i === benchmarks.length - 1 ? '#2a5caa' : '#888780');
+  const data = {
+    labels: benchmarks.map(b => b.label),
+    datasets: [{ data: benchmarks.map(b => b.value), backgroundColor: colors, borderRadius: 4 }]
+  };
+  const opts = {
+    indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { font: { size: 11 }, color: '#999' }, min: 0, max: 25 },
+      y: { grid: { display: false }, ticks: { font: { size: 11 }, color: '#888' } }
+    }
+  };
+  if (miseryChart) { miseryChart.data = data; miseryChart.update(); }
+  else miseryChart = new Chart(document.getElementById('miseryChart'), { type: 'bar', data, options: opts });
+}
+ 
+const ids  = ['inflation', 'unemp', 'gdp'];
+const outs = ['inflation-out', 'unemp-out', 'gdp-out'];
+ids.forEach((id, i) => {
+  document.getElementById(id).addEventListener('input', function() {
+    document.getElementById(outs[i]).textContent = parseFloat(this.value).toFixed(1) + '%';
+    compute();
+  });
+});
+compute();
+</script>
+</body>
+</html>
